@@ -9,9 +9,8 @@
  *   than one device, each an account of its own (members.ts).
  * - Debt is in the group's currency, in its smallest unit: paise for a group
  *   kept in rupees, cents for dollars, baisa for rials, sats for one kept in
- *   bitcoin (currency.ts). A rupee debt becomes sats only inside a Quote,
- *   pinned at quote time. A dollar or rial debt never does: it is only marked
- *   settled.
+ *   bitcoin (currency.ts). A debt in any of the others becomes sats only
+ *   inside a Quote, pinned at quote time.
  */
 
 /** `INR`, `USD`, `OMR`, or `BTC` for a group counted in sats. */
@@ -104,7 +103,8 @@ export interface ExpensePartInput {
 /**
  * What was paid, when that wasn't in the group's currency: a dinner in Muscat, in a group kept in
  * rupees. The expense's own amount is this converted (convertForeign), and is what everyone owes.
- * This is kept beside it, to check against the receipt.
+ * This is kept beside it, to check against the receipt. A debt marked settled that was paid in
+ * another currency keeps it too (payInstead).
  */
 export interface ForeignAmount {
   /** One of foreignCurrenciesFor the group's. */
@@ -293,6 +293,8 @@ export interface Settlement {
   /** Proof of payment. Present once confirmed over Lightning. */
   preimage?: string;
   note?: string;
+  /** Marked settled, and paid in another currency than the group's: what was paid, and the rate. */
+  original?: ForeignAmount;
   failureReason?: string;
   /**
    * Whose word settled it, when it was settled on someone's word: whoever
@@ -330,6 +332,9 @@ export interface CreateSettlementInput {
   amount: number;
   rail: Rail;
 }
+
+/** Marking a debt settled. `original` when it was paid in another currency than the group's. */
+export type MarkSettledInput = Omit<CreateSettlementInput, 'rail'> & Pick<Settlement, 'note' | 'original'>;
 
 // -- history ---------------------------------------------------------------
 //
@@ -589,11 +594,30 @@ export interface GroupGuestDebt {
    */
   upi?: boolean;
   /**
+   * The same, in a group that isn't in rupees. UPI moves only rupees, so the page turns the debt
+   * into them, and says what was paid (LinkPayment.original). Apart from `upi`, since an app from
+   * before this would ask for a debt of 10 rials as if it were rupees.
+   */
+  upiInRupees?: true;
+  /**
    * Whether the page can mark it as paid, for a payment made outside Sattle (cash, UPI to a phone
    * number). Whatever the person owed has set up, or hasn't: it only needs them to have joined, so
    * there is someone who can undo it if it wasn't paid.
    */
   markable?: true;
+}
+
+/** What the group page says was paid of a debt. Nothing in it, for all of what's owed in the group's own currency. */
+export interface LinkPayment {
+  /** What it settles, in the group's currency, when that's part of the debt or it was paid in another. */
+  amount?: number;
+  /** What was paid for it, in another currency than the group's. Rupees, for UPI in a group kept in anything else. */
+  original?: ForeignAmount;
+  /**
+   * `amount` was all of the debt when it was paid. It has to be said as an amount, to go with
+   * `original`; with this, a debt that has got smaller since is settled in full, not refused.
+   */
+  all?: true;
 }
 
 /** Only what the group page may show. Names and amounts, no member or group ids. */
