@@ -24,9 +24,10 @@
 
 import {
   SattleError,
+  currencyWord,
   formatAmount,
-  isBitcoin,
   isHeldBy,
+  minorPerTyped,
   resolveParts,
   settledByMarking,
   type Debt,
@@ -34,6 +35,7 @@ import {
   type Group,
   type Member,
   type Settlement,
+  type SupportedCurrency,
 } from '@sattle/core';
 
 import type { Ctx } from './context';
@@ -99,11 +101,12 @@ const EVERYONE = String.raw`everyone|everybody|all of us|all|the whole group|the
 /** Words that are the speaker, not someone to find. */
 export const SPEAKER = new Set(['me', 'myself', 'i', 'us', 'we', 'ourselves', 'you', 'mine']);
 
-export type SaidCurrency = 'INR' | 'USD' | 'BTC';
+export type SaidCurrency = SupportedCurrency;
 
 const CURRENCY_WORDS: [RegExp, SaidCurrency][] = [
   [/^(₹|rs\.?|inr|rupees?|bucks)$/i, 'INR'],
   [/^(\$|usd|dollars?)$/i, 'USD'],
+  [/^(omr|(omani\s+)?riy?als?)$/i, 'OMR'],
   [/^(sats?|satoshis?|btc)$/i, 'BTC'],
 ];
 
@@ -113,7 +116,7 @@ const currencyOf = (word: string | undefined): SaidCurrency | undefined =>
 const MULTIPLIERS: Record<string, number> = { k: 1_000, thousand: 1_000, hundred: 100, lakh: 100_000, lac: 100_000 };
 
 const AMOUNT =
-  /(?:(?:(₹|\$)|\b(rs\.?|inr|usd|rupees?|dollars?))\s*)?\b(\d{1,3}(?:,\d{2,3})+|\d+)(?:\.(\d+))?(?:\s*(k|thousand|hundred|lakh|lac)\b)?(?:\s*(rupees?|rs\b\.?|inr\b|bucks\b|dollars?\b|usd\b|sats?\b|satoshis?\b|btc\b))?/gi;
+  /(?:(?:(₹|\$)|\b(rs\.?|inr|usd|omr|rupees?|dollars?|riy?als?))\s*)?\b(\d{1,3}(?:,\d{2,3})+|\d+)(?:\.(\d+))?(?:\s*(k|thousand|hundred|lakh|lac)\b)?(?:\s*(rupees?|rs\b\.?|inr\b|bucks\b|dollars?\b|usd\b|(?:omani\s+)?riy?als?\b|omr\b|sats?\b|satoshis?\b|btc\b))?/gi;
 
 const UNITS: Record<string, number> = {
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
@@ -134,7 +137,7 @@ export function digitsFor(text: string): string {
   return text.replace(NUMBER_RUN, (run, at: number) => {
     const words = run.toLowerCase().split(/[\s-]+/).filter((w) => w !== 'and');
     const sure = words.some((w) => w in TENS || w in SCALES || UNITS[w] > 10);
-    const money = /^\s*(?:rupees?|rs\b|bucks|dollars?|sats?)/i.test(text.slice(at + run.length));
+    const money = /^\s*(?:rupees?|rs\b|bucks|dollars?|(?:omani\s+)?riy?als?|bai[sz]as?|sats?)/i.test(text.slice(at + run.length));
     if (!sure && !money) return run;
     if (words.every((w) => w === 'a' || w === 'an')) return run;
     let total = 0;
@@ -155,12 +158,25 @@ export function digitsFor(text: string): string {
 }
 
 /**
+ * "500 baisa" → "0.500 rials", "2 rials 500 baisa" → "2.500 rials". People in Oman say small
+ * amounts in baisa, and taken for rials one would be a thousand times too much.
+ */
+const baisaAsRials = (text: string) =>
+  text.replace(
+    /(?:\b(\d[\d,]*)\s*(?:omr|(?:omani\s+)?riy?als?)\s*(?:,\s*|and\s+)?)?\b(\d[\d,]*(?:\.\d+)?)\s*(?:omani\s+)?bai[sz]as?\b/gi,
+    (_, rials: string | undefined, baisa: string) => {
+      const n = (said = '0') => Number(said.replace(/,/g, ''));
+      return `${(n(rials) + n(baisa) / 1_000).toFixed(3)} rials`;
+    }
+  );
+
+/**
  * "2,400", "₹2400", "2.5k", "1 lakh", "15000 sats": the amount in the words,
  * and the words without it. Of several numbers ("2 pizzas 800"), one said
  * with a currency or "k" wins, and otherwise the biggest.
  */
 export function readAmount(said: string): { amount?: number; currency?: SaidCurrency; rest: string } {
-  const text = digitsFor(said);
+  const text = baisaAsRials(digitsFor(said));
   const found = [...text.matchAll(AMOUNT)].map((m) => {
     const whole = Number(m[3].replace(/,/g, ''));
     const value = Number(`${whole}.${m[4] ?? '0'}`) * (m[5] ? MULTIPLIERS[m[5].toLowerCase()] : 1);
@@ -225,7 +241,7 @@ export function readGroup(text: string): { name?: string; people: string[] } {
 }
 
 export interface SpendWords {
-  /** As said, in whole rupees, dollars or sats: 2400, 12.5. */
+  /** As said, in whole rupees, dollars, rials or sats: 2400, 12.5. */
   amount?: number;
   currency?: SaidCurrency;
   description?: string;
@@ -507,7 +523,7 @@ const groupNameFor = (names: string[]) => andList(names).slice(0, 80);
 export interface SpendAsk {
   /** The words as heard. */
   text?: string;
-  /** In whole rupees, dollars or sats, as said; over what `text` says. */
+  /** In whole rupees, dollars, rials or sats, as said; over what `text` says. */
   amount?: number;
   description?: string;
   /** Names to split with, besides the speaker. */
@@ -523,10 +539,8 @@ export interface SpendAsk {
   confirmed?: boolean;
 }
 
-/** What a typed amount is in a group's minor units: paise and cents, or sats as they are. */
-const toMinor = (amount: number, currency: string) => Math.round(amount * (isBitcoin(currency) ? 1 : 100));
-
-export const CURRENCY_NAMES: Record<string, string> = { INR: 'rupees', USD: 'dollars', BTC: 'sats' };
+/** What a typed amount is in a group's minor units: paise, cents and baisa, or sats as they are. */
+const toMinor = (amount: number, currency: string) => Math.round(amount * minorPerTyped(currency));
 
 /** "Split between you, Priya and Aman", or "between all 5 of you", and what each pays when it comes out even. */
 function splitSaid(expense: Expense, members: Member[], me: Member, currency: string, everyone: boolean): string {
@@ -687,7 +701,7 @@ export function addSpend(ctx: Pick<Ctx, 'db' | 'repo' | 'wallets'>, userId: stri
   const currency = fit?.group.currency ?? ask.currency ?? mostUsedCurrency(groups);
   if (heard.currency && heard.currency !== currency && !ask.amount) {
     const where = fit ? fit.group.name : 'That group';
-    return { kind: 'unclear', say: `${where} is kept in ${CURRENCY_NAMES[currency] ?? currency}. Say the amount in ${CURRENCY_NAMES[currency] ?? currency}.` };
+    return { kind: 'unclear', say: `${where} is kept in ${currencyWord(currency)}. Say the amount in ${currencyWord(currency)}.` };
   }
   const minor = toMinor(amount, currency);
   if (minor <= 0) return { kind: 'ask', field: 'amount', say: 'How much was it?' };
@@ -966,7 +980,7 @@ export interface SettleAsk {
   text?: string;
   /** Whom, over what `text` says. */
   person?: string;
-  /** In whole rupees, dollars or sats; all of it when not said. */
+  /** In whole rupees, dollars, rials or sats; all of it when not said. */
   amount?: number;
   /** Who paid whom, over what `text` says. Either way when not said. */
   direction?: 'they_paid' | 'i_paid';
