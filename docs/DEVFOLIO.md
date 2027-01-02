@@ -50,7 +50,7 @@ Not everyone settles in sats. In a rupee group, someone who adds a UPI ID can be
 
 The same link has a **Join** button for anyone who wants to add spends themselves. They pick their name from the list and they're in. A link can be forwarded, so a group can turn on approving joins under Manage: picking a name then only makes a request, and someone already in the group sees "Someone wants to join as Om · Code 7051" and lets them in or turns them down. Taking over a name someone has already joined as needs that yes in every group.
 
-It runs on Android and the web, against a live server taking real Lightning payments. Open source (MIT). No token.
+It runs on Android and the web, against a live server taking real Lightning payments. The source is public: MIT up to v0.2.14, and noncommercial use only since. No token.
 
 ### Where trust still lives
 

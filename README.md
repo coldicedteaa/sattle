@@ -963,4 +963,6 @@ The types already have room for all of these. None of them are implemented.
 
 ## License
 
-[MIT](LICENSE).
+The source is public so that anyone can check what Sattle does with their money and their data. It is under the [PolyForm Noncommercial License 1.0.0](LICENSE): read it, run it, change it and share it for any noncommercial purpose. Commercial use isn't allowed without our written permission.
+
+That makes Sattle source-available, not open source as the Open Source Initiative defines it. Versions up to and including v0.2.14 were released under MIT and stay under it; see [NOTICE](NOTICE).
