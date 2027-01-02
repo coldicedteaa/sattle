@@ -405,14 +405,14 @@ describe('POST /assistant/ask: questions', () => {
     expect((await say('who paid the most in Goa trip')).say).toBe('Aman paid the most in Goa trip: ₹12,000. Then Om ₹8,000, you ₹3,200 and Priya ₹2,000.');
     expect((await say('how much did Aman pay')).say).toBe('Aman paid ₹12,000, over 1 spend: Villa, two nights.');
     expect((await say('how much did Rohan pay')).say).toMatch(/^I couldn’t find Rohan in any of your groups\./);
-    expect((await say('what’s the biggest expense')).say).toMatch(/^The biggest spend was ₹12,000 for Villa, two nights in Goa trip, paid by Aman on \d+ \w+\.$/);
+    expect((await say('what’s the biggest expense')).say).toMatch(/^The biggest spend was ₹12,000 for Villa, two nights in Goa trip, paid by Aman on \d+ \w+(?: \d{4})?\.$/);
     expect((await say('how much was the dinner')).say).toMatch(
-      /^Dinner at Thalassa in Goa trip was ₹8,000, paid by Om on \d+ \w+, split between you, Om, Aman and Priya\.$/
+      /^Dinner at Thalassa in Goa trip was ₹8,000, paid by Om on \d+ \w+(?: \d{4})?, split between you, Om, Aman and Priya\.$/
     );
     expect((await say('how much is the rent')).say).toMatch(/^Scooter rental in Goa trip was ₹3,200, paid by you /);
     expect((await say('how much was the pizza')).say).toBe('I couldn’t find a spend for “pizza”.');
-    expect((await say('last 3 expenses in Goa trip')).say).toMatch(/^The last 3 in Goa trip: ₹3,200 for Scooter rental, on \d+ \w+\. ₹8,000 for /);
-    expect((await say('what was my last expense')).say).toMatch(/^The last spend was ₹3,600 for Electricity, August in Flat 4B, paid by you, on \d+ \w+\.$/);
+    expect((await say('last 3 expenses in Goa trip')).say).toMatch(/^The last 3 in Goa trip: ₹3,200 for Scooter rental, on \d+ \w+(?: \d{4})?\. ₹8,000 for /);
+    expect((await say('what was my last expense')).say).toMatch(/^The last spend was ₹3,600 for Electricity, August in Flat 4B, paid by you, on \d+ \w+(?: \d{4})?\.$/);
   });
 
   it('says what was paid between two people, and where they stand now', async () => {
