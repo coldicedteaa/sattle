@@ -69,7 +69,7 @@ The cost is that teenagers can't find it, and they aren't meant to use it.
 >
 > No email or phone number: an account is just a name. Sign in on another phone with your sign-in key, or with a Nostr key.
 >
-> Sattle is open source: github.com/sattle-tech/sattle
+> Sattle's source code is public, so anyone can check it: github.com/sattle-tech/sattle
 
 **Keywords** (100 characters at most, no spaces after commas, no other apps' names):
 
@@ -117,7 +117,7 @@ The server's request log (`REQUEST_LOG`, off unless turned on) records how long 
 - Restoring a group from its backup key only decrypts.
 - A remote signer (bunker) is sent its signing requests encrypted (NIP-44, a published standard), and the requests exist only to get a signature.
 
-Category 5 Part 2 of the US Export Administration Regulations leaves out cryptography that only authenticates, signs or decrypts, and the code is open source besides. Revisit this if the app ever encrypts something for confidentiality of its own, such as messages between members, or an in-app wallet.
+Category 5 Part 2 of the US Export Administration Regulations leaves out cryptography that only authenticates, signs or decrypts, and the source code is public besides. Revisit this if the app ever encrypts something for confidentiality of its own, such as messages between members, or an in-app wallet.
 
 ## App Review information
 
